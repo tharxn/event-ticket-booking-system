@@ -7,6 +7,7 @@ The requirement-by-requirement completion status and remaining external items ar
 ## What it includes
 
 - Email/password registration and login with signed, expiring JWT access tokens; passwords are stored as salted PBKDF2 hashes.
+- Google OpenID Connect sign-in using a verified Google ID token, verified-email account linking, and the same role/JWT rules as password login.
 - Admin role assigned only to addresses configured in `ADMIN_EMAILS`.
 - Admin event creation, editing, deletion (blocked when booking history exists), and seat increases.
 - Public upcoming-event listing and filtering by name, venue, category, date range, and price range.
@@ -36,7 +37,7 @@ scripts/test.ps1       local acceptance-test runner
 
 Requirements: Docker Desktop with its Linux engine running.
 
-1. Copy `.env.example` to `.env` and replace `JWT_SECRET` with a unique secret of at least 32 characters. Set `ADMIN_EMAILS` to the email address that should receive administrator access on registration.
+1. Copy `.env.example` to `.env` and replace `JWT_SECRET` with a unique secret of at least 32 characters. Set `ADMIN_EMAILS` to the email address that should receive administrator access on registration. To enable Google sign-in, set `GOOGLE_CLIENT_ID` and `VITE_GOOGLE_CLIENT_ID` to the same Google OAuth web client ID.
 2. From the project root, run:
 
    ```powershell
@@ -79,7 +80,13 @@ Use PostgreSQL 17 or newer and Python 3.11+ / Node 22+.
    npm run dev
    ```
 
-Open [http://localhost:5173](http://localhost:5173). Vite proxies `/api` requests to the API on port 8000.
+Open [http://localhost:5173](http://localhost:5173). Vite proxies `/api` requests to the API on port 8000. For Google sign-in in local dev, set `GOOGLE_CLIENT_ID` in the API shell and put `VITE_GOOGLE_CLIENT_ID=<your-web-client-id>` in `frontend/.env.local`, then restart Vite.
+
+## Google sign-in setup
+
+Create an OAuth 2.0 **Web application** client in Google Cloud Console. Add the exact origins where the SPA will run under **Authorized JavaScript origins** (for local development, `http://localhost:5173`; add the deployed origin for production). This implementation uses Google Identity Services to return an ID token to the SPA and verifies its signature, audience, issuer, expiry, and verified email on the API. It does not need a client secret or redirect URI.
+
+Set that client ID as both `GOOGLE_CLIENT_ID` (API) and `VITE_GOOGLE_CLIENT_ID` (frontend build). New Google accounts are created on first sign-in; an existing account with a matching verified email is linked. Admin role still comes only from `ADMIN_EMAILS`.
 
 ## API outline
 
@@ -112,7 +119,11 @@ The checked-in [test report](test-report.md) records the latest local acceptance
 
 ![Event discovery](screenshots/event-discovery.png)
 
+![Search filters and calendar](screenshots/event-filters-calendar.png)
+
 ![Responsive event discovery](screenshots/event-discovery-mobile.png)
+
+![Google sign-in setup](screenshots/sign-in-google-setup.png)
 
 ![Event management](screenshots/admin-event-management.png)
 

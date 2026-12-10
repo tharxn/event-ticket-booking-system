@@ -24,7 +24,10 @@ services:
     ports:
       - "8000:8000"
   web:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
     depends_on: [api]
     ports:
       - "5173:80"

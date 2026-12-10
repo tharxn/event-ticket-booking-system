@@ -17,18 +17,28 @@ from .models import Base, Booking, Event, User
 from .schemas import (
     EventInput,
     EventPatch,
+    GoogleLoginInput,
     LoginInput,
     RegisterInput,
     SeatsInput,
     TicketInput,
 )
-from .security import as_utc, decode_token, encode_token, hash_password, utc_now, verify_password
+from .security import (
+    as_utc,
+    decode_token,
+    encode_token,
+    hash_password,
+    utc_now,
+    verify_google_credential,
+    verify_password,
+)
 
 
 def create_app(
     database_url: str | None = None,
     admin_emails: set[str] | None = None,
     jwt_secret: str | None = None,
+    google_client_id: str | None = None,
 ) -> FastAPI:
 
     db_url = database_url or os.getenv(
@@ -54,6 +64,11 @@ def create_app(
     engine = create_engine(db_url, connect_args=connect_args, pool_pre_ping=True)
 
     SessionLocal = sessionmaker(engine, expire_on_commit=False)
+    google_client = (
+        google_client_id
+        if google_client_id is not None
+        else os.getenv("GOOGLE_CLIENT_ID", "").strip()
+    )
 
     from contextlib import asynccontextmanager
 
@@ -178,6 +193,53 @@ def create_app(
 
         if user is None or not verify_password(data.password, user.password_hash):
             raise HTTPException(401, "Email or password is incorrect")
+
+        return {
+            "access_token": encode_token(user, secret),
+            "token_type": "bearer",
+            "user": {"id": user.id, "email": user.email, "name": user.name, "role": user.role},
+        }
+
+    @app.post("/api/auth/google")
+    def google_login(
+        data: GoogleLoginInput, session: Session = Depends(db_session)
+    ) -> dict[str, Any]:
+        if not google_client:
+            raise HTTPException(503, "Google sign-in is not configured on this server")
+
+        claims = verify_google_credential(data.credential, google_client)
+        email = str(claims.get("email", "")).strip().lower()
+        google_sub = str(claims.get("sub", ""))
+        if not email or not google_sub or claims.get("email_verified") is not True:
+            raise HTTPException(401, "Google account must have a verified email address")
+
+        user = session.scalar(select(User).where(User.google_sub == google_sub))
+        if user is None:
+            user = session.scalar(select(User).where(User.email == email))
+            if user is not None and user.google_sub not in (None, google_sub):
+                raise HTTPException(409, "This account is linked to a different Google account")
+            if user is None:
+                import secrets
+
+                name = str(claims.get("name") or email.partition("@")[0]).strip()[:120]
+                user = User(
+                    email=email,
+                    name=name or email.partition("@")[0],
+                    password_hash=hash_password(secrets.token_urlsafe(48)),
+                    google_sub=google_sub,
+                    role="admin" if email in admins else "user",
+                )
+                session.add(user)
+            else:
+                user.google_sub = google_sub
+
+        try:
+            session.commit()
+        except IntegrityError as exc:
+            session.rollback()
+            raise HTTPException(
+                409, "This Google account is already linked to another user"
+            ) from exc
 
         return {
             "access_token": encode_token(user, secret),
