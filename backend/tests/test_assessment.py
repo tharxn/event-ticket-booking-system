@@ -1,0 +1,91 @@
+from fastapi.testclient import TestClient
+
+from app.main import create_app
+
+
+def make_client(tmp_path):
+    app = create_app(
+        database_url=f"sqlite:///{tmp_path / 'assessment.db'}",
+        admin_emails={"admin@example.com"},
+        jwt_secret="test-secret-that-is-long-enough-for-tests",
+    )
+    return TestClient(app)
+
+
+def register(client, email="guest@example.com", password="correct-horse-battery"):
+    response = client.post("/api/auth/register", json={"email": email, "password": password, "name": "Guest"})
+    assert response.status_code == 201
+    return response.json()["access_token"]
+
+
+def test_registration_login_and_admin_role(tmp_path):
+    with make_client(tmp_path) as client:
+        user_token = register(client)
+        admin_token = register(client, "admin@example.com")
+        assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {user_token}"}).json()["role"] == "user"
+        assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {admin_token}"}).json()["role"] == "admin"
+        assert client.post("/api/auth/login", json={"email": "guest@example.com", "password": "correct-horse-battery"}).status_code == 200
+        assert client.post("/api/auth/login", json={"email": "guest@example.com", "password": "wrong-password"}).status_code == 401
+
+
+def test_event_admin_access_search_and_unique_code(tmp_path):
+    with make_client(tmp_path) as client:
+        user = register(client)
+        admin = register(client, "admin@example.com")
+        user_headers = {"Authorization": f"Bearer {user}"}
+        admin_headers = {"Authorization": f"Bearer {admin}"}
+        event = {"code": "JAZZ-2027", "name": "Jazz Under the Stars", "venue": "Riverside Hall", "category": "concert", "starts_at": "2027-07-18T19:00:00Z", "ticket_price": "45.00", "seats_available": 120}
+        assert client.post("/api/events", json=event, headers=user_headers).status_code == 403
+        created = client.post("/api/events", json=event, headers=admin_headers)
+        assert created.status_code == 201
+        assert client.post("/api/events", json=event, headers=admin_headers).status_code == 409
+        assert client.get("/api/events/search?venue=Riverside&category=concert").json()["items"][0]["id"] == created.json()["id"]
+        assert client.put(f"/api/events/{created.json()['id']}", json={"ticket_price": "50.00"}, headers=admin_headers).status_code == 200
+        assert client.delete(f"/api/events/{created.json()['id']}", headers=admin_headers).status_code == 204
+
+
+def test_booking_atomic_rules_cancel_and_restore_inventory(tmp_path):
+    with make_client(tmp_path) as client:
+        admin = register(client, "admin@example.com")
+        user = register(client)
+        headers = {"Authorization": f"Bearer {user}"}
+        event = {"code": "PLAY-2027", "name": "The Winter Play", "venue": "Main Theatre", "category": "theatre", "starts_at": "2027-11-22T19:00:00Z", "ticket_price": "32.50", "seats_available": 4}
+        created = client.post("/api/events", json=event, headers={"Authorization": f"Bearer {admin}"}).json()
+        path = f"/api/events/{created['id']}/book"
+        assert client.post(path, json={"tickets": 0}, headers=headers).status_code == 422
+        assert client.post(path, json={"tickets": 5}, headers=headers).status_code == 409
+        assert client.get(f"/api/events/{created['id']}").json()["seats_available"] == 4
+        booking = client.post(path, json={"tickets": 2}, headers=headers)
+        assert booking.status_code == 201
+        assert booking.json()["total_price"] == "65.00"
+        assert client.get("/api/bookings/me", headers=headers).json()["items"][0]["status"] == "confirmed"
+        assert client.post(f"/api/bookings/{booking.json()['id']}/cancel", headers=headers).status_code == 200
+        assert client.get(f"/api/events/{created['id']}").json()["seats_available"] == 4
+        assert client.post(f"/api/bookings/{booking.json()['id']}/cancel", headers=headers).status_code == 409
+
+
+def test_only_owner_can_cancel_and_past_events_cannot_be_booked(tmp_path):
+    with make_client(tmp_path) as client:
+        admin = register(client, "admin@example.com")
+        owner, other = register(client), register(client, "other@example.com")
+        ah = {"Authorization": f"Bearer {admin}"}
+        oh = {"Authorization": f"Bearer {owner}"}
+        xh = {"Authorization": f"Bearer {other}"}
+        event = {"code": "OLD-2020", "name": "Past Show", "venue": "Hall", "category": "concert", "starts_at": "2020-01-01T00:00:00Z", "ticket_price": "10.00", "seats_available": 10}
+        past = client.post("/api/events", json=event, headers=ah).json()
+        assert client.post(f"/api/events/{past['id']}/book", json={"tickets": 1}, headers=oh).status_code == 409
+        upcoming = {**event, "code": "UPCOMING", "starts_at": "2027-12-30T00:00:00Z"}
+        upcoming_event = client.post("/api/events", json=upcoming, headers=ah).json()
+        booking = client.post(f"/api/events/{upcoming_event['id']}/book", json={"tickets": 1}, headers=oh).json()
+        assert client.post(f"/api/bookings/{booking['id']}/cancel", headers=xh).status_code == 403
+
+
+def test_admin_can_add_seats_and_public_list_only_returns_upcoming(tmp_path):
+    with make_client(tmp_path) as client:
+        admin = register(client, "admin@example.com")
+        ah = {"Authorization": f"Bearer {admin}"}
+        event = {"code": "FUTURE", "name": "Future Conference", "venue": "Expo Center", "category": "conference", "starts_at": "2027-09-08T09:00:00Z", "ticket_price": "100.00", "seats_available": 20}
+        created = client.post("/api/events", json=event, headers=ah).json()
+        assert client.post(f"/api/events/{created['id']}/add-seats", json={"seats": 30}, headers=ah).json()["seats_available"] == 50
+        assert client.post(f"/api/events/{created['id']}/add-seats", json={"seats": 0}, headers=ah).status_code == 422
+        assert all(x["starts_at"] > "2026-12-10" for x in client.get("/api/events").json()["items"])
