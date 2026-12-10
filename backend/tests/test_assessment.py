@@ -6,11 +6,12 @@ from fastapi.testclient import TestClient
 from app.main import create_app
 
 
-def make_client(tmp_path):
+def make_client(tmp_path, google_client_id=None):
     app = create_app(
         database_url=f"sqlite:///{tmp_path / 'assessment.db'}",
         admin_emails={"admin@example.com"},
         jwt_secret="test-secret-that-is-long-enough-for-tests",
+        google_client_id=google_client_id,
     )
     return TestClient(app)
 
@@ -284,3 +285,45 @@ def test_postgresql_service_health():
     )
     with TestClient(app) as client:
         assert client.get("/api/health").json() == {"status": "ok", "database": "connected"}
+
+
+def test_google_signin_requires_server_client_id(tmp_path, monkeypatch):
+    monkeypatch.delenv("GOOGLE_CLIENT_ID", raising=False)
+    with make_client(tmp_path) as client:
+        response = client.post(
+            "/api/auth/google", json={"credential": "a-long-enough-test-credential"}
+        )
+        assert response.status_code == 503
+        assert "not configured" in response.json()["detail"]
+
+
+def test_google_signin_creates_and_reuses_verified_account(tmp_path, monkeypatch):
+    claims = {
+        "sub": "google-subject-12345",
+        "email": "gather-admin@example.com",
+        "email_verified": True,
+        "name": "Google Guest",
+    }
+    monkeypatch.setattr("app.main.verify_google_credential", lambda credential, client_id: claims)
+    app = create_app(
+        database_url=f"sqlite:///{tmp_path / 'google.db'}",
+        admin_emails={"gather-admin@example.com"},
+        jwt_secret="test-secret-that-is-long-enough-for-tests",
+        google_client_id="test-web-client-id",
+    )
+    with TestClient(app) as client:
+        first = client.post(
+            "/api/auth/google", json={"credential": "a-long-enough-test-credential"}
+        )
+        assert first.status_code == 200
+        assert first.json()["user"]["role"] == "admin"
+        profile = client.get(
+            "/api/auth/me",
+            headers={"Authorization": f"Bearer {first.json()['access_token']}"},
+        )
+        assert profile.json()["email"] == claims["email"]
+        second = client.post(
+            "/api/auth/google", json={"credential": "a-long-enough-test-credential"}
+        )
+        assert second.status_code == 200
+        assert second.json()["user"]["id"] == first.json()["user"]["id"]

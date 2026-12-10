@@ -1,9 +1,23 @@
-import { useEffect, useState } from 'react'
-import { ArrowDown, ArrowRight, CalendarDays, Check, ChevronDown, Clock3, Compass, MapPin, Menu, Search, ShieldCheck, Sparkles, Ticket, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowDown, ArrowRight, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Compass, MapPin, Menu, Search, ShieldCheck, Ticket, X } from 'lucide-react'
 
 const money = v => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(Number(v))
 const dateParts = iso => { const d = new Date(iso); return { day: d.getDate(), month: d.toLocaleString('en', { month: 'short' }), full: d.toLocaleString('en', { weekday: 'short', month: 'long', day: 'numeric' }), time: d.toLocaleString('en', { hour: 'numeric', minute: '2-digit' }) } }
 const getToken = () => localStorage.getItem('gather.token')
+function dateFilterToIso(value) {
+  if (!value.trim()) return ''
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim())
+  const dayFirstMatch = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value.trim())
+  const parts = isoMatch
+    ? { year: Number(isoMatch[1]), month: Number(isoMatch[2]), day: Number(isoMatch[3]) }
+    : dayFirstMatch
+      ? { year: Number(dayFirstMatch[3]), month: Number(dayFirstMatch[2]), day: Number(dayFirstMatch[1]) }
+      : null
+  if (!parts) return null
+  const check = new Date(Date.UTC(parts.year, parts.month - 1, parts.day))
+  if (check.getUTCFullYear() !== parts.year || check.getUTCMonth() !== parts.month - 1 || check.getUTCDate() !== parts.day) return null
+  return `${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`
+}
 async function api(path, { body, method = 'GET', auth = true } = {}) {
   const response = await fetch(`/api${path}`, { method, headers: { 'Content-Type': 'application/json', ...(auth && getToken() ? { Authorization: `Bearer ${getToken()}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) })
   const data = response.status === 204 ? null : await response.json().catch(() => null)
@@ -12,10 +26,95 @@ async function api(path, { body, method = 'GET', auth = true } = {}) {
 }
 const glyph = { concert: '♫', theatre: '✳', conference: '◈', sports: '↗', festival: '✺' }
 
+function Brand({ onClick }) {
+  return <a className="brand" href="#top" onClick={onClick} aria-label="Gather home">
+    <span className="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none">
+      <path d="M24.3 10.2A11.2 11.2 0 1 0 27 17h-8.5" />
+      <path d="M18.5 17h8v8" />
+      <circle cx="8.7" cy="10" r="2" />
+    </svg></span><span>gather</span><span className="brand-period">.</span>
+  </a>
+}
+
+const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim()
+
+function GoogleIdentityButton({ onCredential }) {
+  const container = useRef(null)
+  const callback = useRef(onCredential)
+  callback.current = onCredential
+
+  useEffect(() => {
+    if (!googleClientId || !container.current) return
+    let active = true
+    const render = () => {
+      if (!active || !window.google?.accounts?.id || !container.current) return
+      window.google.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: response => callback.current(response.credential),
+      })
+      container.current.replaceChildren()
+      window.google.accounts.id.renderButton(container.current, {
+        theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with',
+        width: Math.min(360, Math.floor(container.current.clientWidth || 360)),
+      })
+    }
+    let script = document.getElementById('google-identity-services')
+    if (!script) {
+      script = document.createElement('script')
+      script.id = 'google-identity-services'
+      script.src = 'https://accounts.google.com/gsi/client'
+      script.async = true
+      script.defer = true
+      script.addEventListener('load', render)
+      document.head.appendChild(script)
+    } else if (window.google?.accounts?.id) {
+      render()
+    } else {
+      script.addEventListener('load', render)
+    }
+    return () => {
+      active = false
+      script?.removeEventListener('load', render)
+    }
+  }, [])
+
+  if (!googleClientId) return <p className="google-setup-note">Google sign-in is ready to enable when a web client ID is configured.</p>
+  return <div className="google-button-slot" ref={container} />
+}
+
 function AuthModal({ onClose, onAuth }) {
   const [mode, setMode] = useState('login'), [error, setError] = useState(''), [busy, setBusy] = useState(false)
-  async function submit(e) { e.preventDefault(); setBusy(true); setError(''); const f = new FormData(e.currentTarget), body = { email: f.get('email'), password: f.get('password') }; if (mode === 'register') body.name = f.get('name'); try { const data = await api(`/auth/${mode === 'login' ? 'login' : 'register'}`, { method: 'POST', body, auth: false }); localStorage.setItem('gather.token', data.access_token); onAuth(data.user); onClose() } catch (err) { setError(err.message) } finally { setBusy(false) } }
-  return <div className="overlay" onClick={onClose}><section className="modal auth-modal" onClick={e => e.stopPropagation()}><button className="icon-btn close" onClick={onClose}><X size={19}/></button><span className="eyebrow">YOUR NEXT CHAPTER</span><h2>{mode === 'login' ? 'Good to have you back.' : 'Make room for more.'}</h2><p>Sign in to keep the good nights coming.</p><form onSubmit={submit}>{mode === 'register' && <label>Your name<input name="name" autoComplete="name" required/></label>}<label>Email address<input name="email" type="email" autoComplete="email" required/></label><label>Password<input name="password" type="password" minLength="10" required/></label>{error && <div className="inline-error">{error}</div>}<button className="button primary full transition duration-150 ease-out hover:-translate-y-0.5" disabled={busy}>{busy ? 'One moment…' : mode === 'login' ? 'Sign in' : 'Create account'}<ArrowRight size={17}/></button></form><button className="text-btn" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError('') }}>{mode === 'login' ? 'New to Gather? Create an account' : 'Already have an account? Sign in'}</button></section></div>
+  function finish(data) {
+    localStorage.setItem('gather.token', data.access_token)
+    onAuth(data.user)
+    onClose()
+  }
+  async function submit(e) {
+    e.preventDefault(); setBusy(true); setError('')
+    const f = new FormData(e.currentTarget), body = { email: f.get('email'), password: f.get('password') }
+    if (mode === 'register') body.name = f.get('name')
+    try { finish(await api(`/auth/${mode === 'login' ? 'login' : 'register'}`, { method: 'POST', body, auth: false })) }
+    catch (err) { setError(err.message) } finally { setBusy(false) }
+  }
+  async function googleSignIn(credential) {
+    setBusy(true); setError('')
+    try { finish(await api('/auth/google', { method: 'POST', body: { credential }, auth: false })) }
+    catch (err) { setError(err.message) } finally { setBusy(false) }
+  }
+  return <div className="overlay" onClick={onClose}><section className="modal auth-modal" onClick={e => e.stopPropagation()}>
+    <button className="icon-btn close" onClick={onClose} aria-label="Close"><X size={19}/></button>
+    <span className="eyebrow">YOUR NEXT CHAPTER</span><h2>{mode === 'login' ? 'Good to have you back.' : 'Make room for more.'}</h2>
+    <p>Sign in to keep the good nights coming.</p>
+    <form onSubmit={submit}>{mode === 'register' && <label>Your name<input name="name" autoComplete="name" required/></label>}
+      <label>Email address<input name="email" type="email" autoComplete="email" required/></label>
+      <label>Password<input name="password" type="password" minLength="10" required/></label>
+      {error && <div className="inline-error">{error}</div>}
+      <button className="button primary full transition duration-150 ease-out hover:-translate-y-0.5" disabled={busy}>{busy ? 'One moment…' : mode === 'login' ? 'Sign in' : 'Create account'}<ArrowRight size={17}/></button>
+    </form>
+    <div className="auth-divider"><span>or continue with Google</span></div>
+    <GoogleIdentityButton onCredential={googleSignIn}/>
+    <button className="text-btn" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError('') }}>{mode === 'login' ? 'New to Gather? Create an account' : 'Already have an account? Sign in'}</button>
+  </section></div>
 }
 function BookingModal({ event, onClose, onDone }) {
   const [count, setCount] = useState(1), [error, setError] = useState(''), [busy, setBusy] = useState(false), date = dateParts(event.starts_at)
@@ -53,14 +152,97 @@ function AdminPanel({ onSaved, onClose }) {
   const localDate = value => { const d = new Date(value); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16) }
   return <div className="overlay" onClick={onClose}><section className="modal admin-modal" onClick={e => e.stopPropagation()}><button className="icon-btn close" onClick={onClose}><X size={19}/></button><span className="eyebrow">EVENT MANAGEMENT</span><h2>{editing ? (editing === 'new' ? 'Bring something good to town.' : 'Update your event.') : 'Your upcoming events.'}</h2><p>{editing ? 'Event details appear in the Gather discovery feed.' : 'Update event details, manage inventory, or remove an event.'}</p>{error && <div className="inline-error">{error}</div>}{editing ? <form className="admin-form" onSubmit={submit}><label>Event name<input name="name" defaultValue={editing === 'new' ? '' : editing.name} required minLength="2" placeholder="Moonlight Jazz Sessions"/></label><div className="form-row"><label>Event code<input name="code" defaultValue={editing === 'new' ? '' : editing.code} required minLength="2" placeholder="JAZZ-27"/></label><label>Category<select name="category" defaultValue={editing === 'new' ? 'concert' : editing.category}><option>concert</option><option>theatre</option><option>conference</option><option>sports</option><option>festival</option></select></label></div><label>Venue<input name="venue" defaultValue={editing === 'new' ? '' : editing.venue} required minLength="2" placeholder="Riverside Hall"/></label><div className="form-row"><label>Date and time<input name="starts_at" type="datetime-local" defaultValue={editing === 'new' ? '' : localDate(editing.starts_at)} required/></label><label>Ticket price ($)<input name="ticket_price" type="number" min="0" step="0.01" defaultValue={editing === 'new' ? '' : editing.ticket_price} required/></label></div><label>Available seats<input name="seats_available" type="number" min="0" defaultValue={editing === 'new' ? '' : editing.seats_available} required/></label><div className="admin-form-actions"><button type="button" className="button secondary" onClick={() => { setEditing(null); setError('') }}>Back</button><button className="button primary" disabled={busy}>{busy ? 'Saving…' : editing === 'new' ? 'Publish event' : 'Save changes'}<ArrowRight size={16}/></button></div></form> : <><div className="admin-event-list">{items.length === 0 ? <div className="empty-inline">No upcoming events. Create the first one.</div> : items.map(event => <article className="admin-event-row" key={event.id}><div><b>{event.name}</b><small>{event.code} · {event.venue} · {event.seats_available} seats</small></div><div className="admin-row-actions"><button onClick={() => addSeats(event)}>+ Seats</button><button onClick={() => setEditing(event)}>Edit</button><button className="danger-action" onClick={() => remove(event)}>Delete</button></div></article>)}</div><button className="button primary full transition duration-150 ease-out hover:-translate-y-0.5" onClick={() => { setError(''); setEditing('new') }}>Add an event<ArrowRight size={16}/></button></>}</section></div>
 }
+function SearchDropdown({ label, value, options, onChange }) {
+  const [open, setOpen] = useState(false)
+  const root = useRef(null)
+  useEffect(() => {
+    const closeOutside = event => { if (!root.current?.contains(event.target)) setOpen(false) }
+    document.addEventListener('pointerdown', closeOutside)
+    return () => document.removeEventListener('pointerdown', closeOutside)
+  }, [])
+  const selected = options.find(option => option.value === value) || options[0]
+  return <div className="search-dropdown" ref={root}>
+    <button type="button" className="search-dropdown-trigger" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(value => !value)}>
+      <span className="search-dropdown-label">{label}</span><span className="search-dropdown-value">{selected.label}</span><ChevronDown size={15}/>
+    </button>
+    {open && <div className="search-dropdown-menu" role="menu" aria-label={`${label} options`}>
+      {options.map(option => <button type="button" role="menuitemradio" aria-checked={option.value === value} className={option.value === value ? 'search-dropdown-option selected' : 'search-dropdown-option'} key={option.value || 'all'} onClick={() => { onChange(option.value); setOpen(false) }}>
+        <span>{option.label}</span>{option.value === value && <Check size={15}/>}
+      </button>)}
+    </div>}
+  </div>
+}
+function SearchDatePicker({ label, value, onChange }) {
+  const [open, setOpen] = useState(false)
+  const [visibleMonth, setVisibleMonth] = useState(() => {
+    const selected = dateFilterToIso(value)
+    const date = selected ? new Date(`${selected}T12:00:00`) : new Date()
+    return new Date(date.getFullYear(), date.getMonth(), 1)
+  })
+  const root = useRef(null)
+  useEffect(() => {
+    const closeOutside = event => { if (!root.current?.contains(event.target)) setOpen(false) }
+    const closeOnEscape = event => { if (event.key === 'Escape') setOpen(false) }
+    document.addEventListener('pointerdown', closeOutside)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [])
+  const year = visibleMonth.getFullYear(), month = visibleMonth.getMonth()
+  const firstWeekday = new Date(year, month, 1).getDay()
+  const dayCount = new Date(year, month + 1, 0).getDate()
+  const cells = [...Array(firstWeekday).fill(null), ...Array.from({ length: dayCount }, (_, index) => index + 1)]
+  while (cells.length % 7) cells.push(null)
+  const selectedIso = dateFilterToIso(value)
+  const today = new Date()
+  const toIso = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+  const toInputValue = date => `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}`
+  const chooseDate = date => { onChange(toInputValue(date)); setOpen(false) }
+  const changeMonth = offset => setVisibleMonth(new Date(year, month + offset, 1))
+  function toggleCalendar() {
+    if (!open) {
+      const selected = dateFilterToIso(value)
+      const date = selected ? new Date(`${selected}T12:00:00`) : new Date()
+      setVisibleMonth(new Date(date.getFullYear(), date.getMonth(), 1))
+    }
+    setOpen(current => !current)
+  }
+  return <div className="search-date-field" ref={root}>
+    <span className="search-date-label">{label}</span>
+    <div className="search-date-entry">
+      <input type="text" autoComplete="off" maxLength={10} aria-label={`${label} date, day/month/year`} placeholder="DD/MM/YYYY" value={value} onChange={event => onChange(event.target.value)}/>
+      <button type="button" className="calendar-trigger" aria-label={`Choose ${label.toLowerCase()} date`} aria-expanded={open} onClick={toggleCalendar}><CalendarDays size={17}/></button>
+    </div>
+    {open && <div className="calendar-popover" role="dialog" aria-label={`${label} date picker`}>
+      <div className="calendar-heading">
+        <button type="button" aria-label="Previous month" onClick={() => changeMonth(-1)}><ChevronLeft size={17}/></button>
+        <strong>{visibleMonth.toLocaleDateString('en', { month: 'long', year: 'numeric' })}</strong>
+        <button type="button" aria-label="Next month" onClick={() => changeMonth(1)}><ChevronRight size={17}/></button>
+      </div>
+      <div className="calendar-weekdays">{['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(day => <span key={day}>{day}</span>)}</div>
+      <div className="calendar-grid">{cells.map((day, index) => {
+        if (!day) return <span className="calendar-empty" key={`empty-${index}`}/>
+        const date = new Date(year, month, day)
+        const iso = toIso(date)
+        const classes = ['calendar-day', iso === selectedIso ? 'selected' : '', iso === toIso(today) ? 'today' : ''].filter(Boolean).join(' ')
+        return <button type="button" className={classes} aria-label={date.toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} aria-pressed={iso === selectedIso} key={iso} onClick={() => chooseDate(date)}>{day}</button>
+      })}</div>
+      <div className="calendar-footer"><button type="button" onClick={() => { onChange(''); setOpen(false) }}>Clear</button><button type="button" onClick={() => chooseDate(today)}>Today</button></div>
+    </div>}
+  </div>
+}
 function SearchPanel({ filters, setFilters, onSearch }) {
-  return <form className="search-panel" onSubmit={e => { e.preventDefault(); onSearch() }}>
-    <label className="search-field"><Search size={18}/><input value={filters.name} onChange={e => setFilters({ ...filters, name: e.target.value })} placeholder="Artist, event, or keyword"/></label>
-    <label className="search-field"><MapPin size={18}/><input value={filters.venue} onChange={e => setFilters({ ...filters, venue: e.target.value })} placeholder="City or venue"/></label>
-    <label className="search-select"><span>Type</span><select value={filters.category} onChange={e => setFilters({ ...filters, category: e.target.value })}><option value="">All events</option><option>concert</option><option>theatre</option><option>conference</option><option>sports</option><option>festival</option></select><ChevronDown size={15}/></label>
-    <label className="search-select"><span>Price</span><select value={filters.price} onChange={e => setFilters({ ...filters, price: e.target.value })}><option value="">Any price</option><option value="0,30">Under $30</option><option value="30,75">$30 – $75</option><option value="75,">$75+</option></select><ChevronDown size={15}/></label>
-    <label className="search-date">From<input type="date" value={filters.dateFrom} onChange={e => setFilters({ ...filters, dateFrom: e.target.value })}/></label>
-    <label className="search-date">To<input type="date" value={filters.dateTo} onChange={e => setFilters({ ...filters, dateTo: e.target.value })}/></label>
+  const categories = [{ value: '', label: 'All events' }, { value: 'concert', label: 'Concert' }, { value: 'theatre', label: 'Theatre' }, { value: 'conference', label: 'Conference' }, { value: 'sports', label: 'Sports' }, { value: 'festival', label: 'Festival' }]
+  const prices = [{ value: '', label: 'Any price' }, { value: '0,30', label: 'Under $30' }, { value: '30,75', label: '$30 – $75' }, { value: '75,', label: '$75+' }]
+  return <form className="search-panel" onSubmit={event => { event.preventDefault(); onSearch() }}>
+    <label className="search-text-field"><span className="search-dropdown-label">Search</span><span className="search-text-entry"><Search size={16}/><input value={filters.name} onChange={event => setFilters({ ...filters, name: event.target.value })} placeholder="Artist, event, or keyword"/></span></label>
+    <label className="search-text-field"><span className="search-dropdown-label">City or venue</span><span className="search-text-entry"><MapPin size={16}/><input value={filters.venue} onChange={event => setFilters({ ...filters, venue: event.target.value })} placeholder="Where do you want to go?"/></span></label>
+    <SearchDropdown label="Type" value={filters.category} options={categories} onChange={category => setFilters({ ...filters, category })}/>
+    <SearchDropdown label="Price" value={filters.price} options={prices} onChange={price => setFilters({ ...filters, price })}/>
+    <SearchDatePicker label="From" value={filters.dateFrom} onChange={dateFrom => setFilters({ ...filters, dateFrom })}/>
+    <SearchDatePicker label="To" value={filters.dateTo} onChange={dateTo => setFilters({ ...filters, dateTo })}/>
     <button className="button primary search-submit">Find events<ArrowRight size={16}/></button>
   </form>
 }
@@ -74,9 +256,38 @@ function Bookings({ user, onLogin, refresh }) {
 export default function App() {
   const [user, setUser] = useState(null), [tab, setTab] = useState('events'), [events, setEvents] = useState([]), [refresh, setRefresh] = useState(0), [filters, setFilters] = useState({ name: '', venue: '', price: '', category: '', dateFrom: '', dateTo: '' }), [modal, setModal] = useState(''), [selected, setSelected] = useState(null), [error, setError] = useState(''), [menu, setMenu] = useState(false)
   useEffect(() => { if (localStorage.getItem('gather.token')) api('/auth/me').then(setUser).catch(() => localStorage.removeItem('gather.token')) }, [])
-  async function loadEvents() { setError(''); const q = new URLSearchParams(); if (filters.name) q.set('name', filters.name); if (filters.venue) q.set('venue', filters.venue); if (filters.category) q.set('category', filters.category); if (filters.dateFrom) q.set('date_from', `${filters.dateFrom}T00:00:00Z`); if (filters.dateTo) q.set('date_to', `${filters.dateTo}T23:59:59Z`); if (filters.price) { const [min, max] = filters.price.split(','); if (min) q.set('min_price', min); if (max) q.set('max_price', max) } try { const result = await api(`/events/search${q.size ? `?${q}` : ''}`, { auth: false }); setEvents(result.items) } catch (e) { setError(e.message) } }
+  async function loadEvents() {
+    setError('')
+    const dateFrom = dateFilterToIso(filters.dateFrom)
+    const dateTo = dateFilterToIso(filters.dateTo)
+    if (dateFrom === null || dateTo === null) {
+      setError('Enter dates as DD/MM/YYYY, for example 05/03/2027.')
+      return
+    }
+    if (dateFrom && dateTo && dateFrom > dateTo) {
+      setError('The start date must be on or before the end date.')
+      return
+    }
+    const q = new URLSearchParams()
+    if (filters.name) q.set('name', filters.name)
+    if (filters.venue) q.set('venue', filters.venue)
+    if (filters.category) q.set('category', filters.category)
+    if (dateFrom) q.set('date_from', `${dateFrom}T00:00:00Z`)
+    if (dateTo) q.set('date_to', `${dateTo}T23:59:59Z`)
+    if (filters.price) {
+      const [min, max] = filters.price.split(',')
+      if (min) q.set('min_price', min)
+      if (max) q.set('max_price', max)
+    }
+    try {
+      const result = await api(`/events/search${q.size ? `?${q}` : ''}`, { auth: false })
+      setEvents(result.items)
+    } catch (e) {
+      setError(e.message)
+    }
+  }
   useEffect(() => { loadEvents() }, [])
   const signOut = () => { localStorage.removeItem('gather.token'); setUser(null); setTab('events') }
-  return <div className="app-shell min-h-screen"><header className="topbar"><a className="brand" href="#top" onClick={() => setTab('events')}><span className="brand-mark"><Sparkles size={17}/></span>gather<span className="brand-period">.</span></a><nav className={menu ? 'nav-links open' : 'nav-links'}><button className={tab === 'events' ? 'nav-link active' : 'nav-link'} onClick={() => { setTab('events'); setMenu(false) }}>Discover</button><button className={tab === 'bookings' ? 'nav-link active' : 'nav-link'} onClick={() => { setTab('bookings'); setMenu(false) }}>My bookings</button>{user?.role === 'admin' && <button className="nav-link" onClick={() => setModal('admin')}>Manage events</button>}</nav><div className="top-actions">{user ? <div className="profile-chip"><span className="avatar">{user.name?.slice(0, 1).toUpperCase()}</span><span>{user.name.split(' ')[0]}</span>{user.role === 'admin' && <ShieldCheck size={14}/>}<button onClick={signOut} className="signout">Sign out</button></div> : <button className="button sign-in" onClick={() => setModal('auth')}>Sign in<ArrowRight size={15}/></button>}<button className="icon-btn mobile-toggle" onClick={() => setMenu(!menu)} aria-label="Toggle menu">{menu ? <X/> : <Menu/>}</button></div></header>
-  <main id="top">{tab === 'events' ? <><section className="hero"><div className="hero-copy"><span className="eyebrow hero-label"><span className="live-dot"/>THE CITY IS YOURS</span><h1>Make tonight<br/>a <em>good story.</em></h1><p>Find the little moments and big nights worth getting out for. Your people are already there.</p><a className="hero-link" href="#discover" onClick={e => { e.preventDefault(); document.getElementById('discover')?.scrollIntoView({ behavior: 'smooth' }) }}>Find your next thing <ArrowDown size={15}/></a></div><div className="hero-art"><div className="sun-disc"/><div className="hero-ring ring-one"/><div className="hero-ring ring-two"/><div className="hero-stamp">GO WHERE<br/>THE NIGHT<br/>TAKES YOU</div><div className="hero-caption"><span>✳ &nbsp; A BETTER KIND OF PLANS</span><span>EST. EVERY NIGHT</span></div><div className="hero-spark spark-one">✳</div><div className="hero-spark spark-two">✦</div><div className="hero-leaf leaf-one"/><div className="hero-leaf leaf-two"/></div></section><section className="discover-section" id="discover"><div className="section-heading"><div><span className="eyebrow">A FEW GOOD OPTIONS</span><h2>Worth stepping out for<span className="heading-dot">.</span></h2><p>Handpicked happenings, right around the corner.</p></div><span className="result-count"><Compass size={15}/> {events.length} {events.length === 1 ? 'event' : 'events'}</span></div><SearchPanel filters={filters} setFilters={setFilters} onSearch={loadEvents}/>{error && <div className="inline-error">{error}</div>}{events.length ? <div className="event-grid">{events.map(ev => <EventCard key={ev.id} event={ev} onBook={value => { if (user) { setSelected(value); setModal('booking') } else setModal('auth') }}/>)}</div> : <div className="empty-inline"><CalendarDays size={20}/><p>Nothing on the calendar just yet. Try a different search, or check back soon.</p></div>}</section></> : <Bookings user={user} onLogin={() => setModal('auth')} refresh={refresh}/>}</main><footer className="footer"><a className="brand" href="#top"><span className="brand-mark"><Sparkles size={15}/></span>gather<span className="brand-period">.</span></a><span>Find your people. Make a moment.</span><span>© {new Date().getFullYear()} Gather</span></footer>{modal === 'auth' && <AuthModal onClose={() => setModal('')} onAuth={value => { setUser(value); setRefresh(x => x + 1) }}/ >}{modal === 'booking' && selected && <BookingModal event={selected} onClose={() => setModal('')} onDone={() => { setRefresh(x => x + 1); loadEvents() }}/ >}{modal === 'admin' && <AdminPanel onClose={() => setModal('')} onSaved={() => { loadEvents(); setRefresh(x => x + 1) }}/ >}</div>
+  return <div className="app-shell min-h-screen"><header className="topbar"><Brand onClick={() => setTab('events')}/><nav className={menu ? 'nav-links open' : 'nav-links'}><button className={tab === 'events' ? 'nav-link active' : 'nav-link'} onClick={() => { setTab('events'); setMenu(false) }}>Discover</button><button className={tab === 'bookings' ? 'nav-link active' : 'nav-link'} onClick={() => { setTab('bookings'); setMenu(false) }}>My bookings</button>{user?.role === 'admin' && <button className="nav-link" onClick={() => setModal('admin')}>Manage events</button>}</nav><div className="top-actions">{user ? <div className="profile-chip"><span className="avatar">{user.name?.slice(0, 1).toUpperCase()}</span><span>{user.name.split(' ')[0]}</span>{user.role === 'admin' && <ShieldCheck size={14}/>}<button onClick={signOut} className="signout">Sign out</button></div> : <button className="button sign-in" onClick={() => setModal('auth')}>Sign in<ArrowRight size={15}/></button>}<button className="icon-btn mobile-toggle" onClick={() => setMenu(!menu)} aria-label="Toggle menu">{menu ? <X/> : <Menu/>}</button></div></header>
+  <main id="top">{tab === 'events' ? <><section className="hero"><div className="hero-copy"><span className="eyebrow hero-label"><span className="live-dot"/>THE CITY IS YOURS</span><h1>Make tonight<br/>a <em>good story.</em></h1><p>Find the little moments and big nights worth getting out for. Your people are already there.</p><a className="hero-link" href="#discover" onClick={e => { e.preventDefault(); document.getElementById('discover')?.scrollIntoView({ behavior: 'smooth' }) }}>Find your next thing <ArrowDown size={15}/></a></div><div className="hero-art"><div className="sun-disc"/><div className="hero-ring ring-one"/><div className="hero-ring ring-two"/><div className="hero-stamp">GO WHERE<br/>THE NIGHT<br/>TAKES YOU</div><div className="hero-caption"><span>✳ &nbsp; A BETTER KIND OF PLANS</span><span>EST. EVERY NIGHT</span></div><div className="hero-spark spark-one">✳</div><div className="hero-spark spark-two">✦</div><div className="hero-leaf leaf-one"/><div className="hero-leaf leaf-two"/></div></section><section className="discover-section" id="discover"><div className="section-heading"><div><span className="eyebrow">A FEW GOOD OPTIONS</span><h2>Worth stepping out for<span className="heading-dot">.</span></h2><p>Handpicked happenings, right around the corner.</p></div><span className="result-count"><Compass size={15}/> {events.length} {events.length === 1 ? 'event' : 'events'}</span></div><SearchPanel filters={filters} setFilters={setFilters} onSearch={loadEvents}/>{error && <div className="inline-error">{error}</div>}{events.length ? <div className="event-grid">{events.map(ev => <EventCard key={ev.id} event={ev} onBook={value => { if (user) { setSelected(value); setModal('booking') } else setModal('auth') }}/>)}</div> : <div className="empty-inline search-empty"><CalendarDays size={22}/><div><strong>{Object.values(filters).some(Boolean) ? 'No events match those filters.' : 'Nothing on the calendar just yet.'}</strong><p>{Object.values(filters).some(Boolean) ? 'Try changing your search, city, or dates.' : 'New events will show up here as soon as they are added.'}</p>{Object.values(filters).some(Boolean) && <button type="button" className="button secondary" onClick={() => { const cleared = { name: '', venue: '', price: '', category: '', dateFrom: '', dateTo: '' }; setFilters(cleared); setError(''); api('/events/search', { auth: false }).then(result => setEvents(result.items)).catch(e => setError(e.message)) }}>Clear filters</button>}</div></div>}</section></> : <Bookings user={user} onLogin={() => setModal('auth')} refresh={refresh}/>}</main><footer className="footer"><Brand/><span>Find your people. Make a moment.</span><span>© {new Date().getFullYear()} Gather</span></footer>{modal === 'auth' && <AuthModal onClose={() => setModal('')} onAuth={value => { setUser(value); setRefresh(x => x + 1) }}/ >}{modal === 'booking' && selected && <BookingModal event={selected} onClose={() => setModal('')} onDone={() => { setRefresh(x => x + 1); loadEvents() }}/ >}{modal === 'admin' && <AdminPanel onClose={() => setModal('')} onSaved={() => { loadEvents(); setRefresh(x => x + 1) }}/ >}</div>
 }

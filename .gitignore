@@ -12,3 +12,5 @@ frontend/dist/
 backend/.pytest_cache/
 
 *.bundle
+
+.env.local

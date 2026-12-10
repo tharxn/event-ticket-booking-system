@@ -29,6 +29,10 @@ class LoginInput(BaseModel):
     password: str
 
 
+class GoogleLoginInput(BaseModel):
+    credential: Annotated[str, StringConstraints(min_length=20, max_length=8192)]
+
+
 class EventInput(BaseModel):
     code: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=40)]
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=180)]

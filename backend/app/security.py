@@ -79,3 +79,13 @@ def decode_token(token: str, secret: str) -> dict[str, Any]:
         return payload
     except (ValueError, KeyError, TypeError) as exc:
         raise HTTPException(status_code=401, detail="Invalid or expired access token") from exc
+
+
+def verify_google_credential(credential: str, client_id: str) -> dict[str, Any]:
+    from google.auth.transport.requests import Request
+    from google.oauth2 import id_token
+
+    try:
+        return id_token.verify_oauth2_token(credential, Request(), audience=client_id)
+    except Exception as exc:
+        raise HTTPException(status_code=401, detail="Invalid Google sign-in credential") from exc
