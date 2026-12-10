@@ -22,6 +22,7 @@
 - [x] AI co-author trailer in every commit that uses AI, and required `My AI Usage` README section.
 - [x] Conversation record under `prompts/`. Codex does not provide a raw export in this environment, so the visible user/assistant chat text was copied into the transcript file.
 - [x] Setup instructions, API outline, screenshots, CI workflow, and checked-in test report.
-- [ ] Local Git bundle: will be generated and verified after all commits.
+- [x] Local Git bundle generated and verified after all commits.
 - [ ] Optional live deployment: not created; the assessment lists this as a bonus. A hosting account and public repository were not provided.
 - [ ] PostgreSQL Compose runtime check: CI is configured to apply the migration and connect to PostgreSQL, but local Docker verification could not run because Docker Desktop's Linux engine was unavailable during this session.
+
