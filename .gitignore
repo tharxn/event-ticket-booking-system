@@ -10,3 +10,5 @@ frontend/dist/
 *.sqlite
 *.log
 backend/.pytest_cache/
+
+*.bundle
