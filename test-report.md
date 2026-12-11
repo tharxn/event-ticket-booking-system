@@ -19,3 +19,14 @@ The checked-in JUnit output is in `test-results.xml`. GitHub Actions runs the ba
 Docker Compose was not started because Docker Desktop's Linux engine was unavailable. The optional live deployment was not created because no hosting account or public repository was supplied.
 
 Google provider sign-in still needs a Google OAuth Web client ID. Add the local and deployed app origins as Authorized JavaScript origins in Google Cloud Console, then set `GOOGLE_CLIENT_ID` and `VITE_GOOGLE_CLIENT_ID` to the same value.
+
+
+## Browser validation after search and mobile updates
+
+- Search behavior: verified live against the running API. The initial feed returned 4 events; name search for “Jazz” and city/venue search for “Riverside” each returned the expected event. Category and price filtering updated results without pressing the button; a no-match query displayed the empty state and clear-filters action.
+- Date picker: verified month navigation, selecting 12/03/2027, Escape dismissal, and invalid-date feedback at 320px. Fixed a mobile stacking issue that blocked calendar controls.
+- UI flow checks (with an isolated mock API): registration, ticket quantity selection and booking, mobile My Bookings navigation, cancellation modal dismissal and confirmation, and admin create/edit/add-seats/delete actions passed.
+- Event availability: sold-out and already-started event cards disable booking; an available upcoming event remains bookable.
+- Responsive checks: no horizontal document overflow at 320, 360, 390, 430, 520, 760, 768, 1024, and 1365px. Search/dialog controls fit the tested phone widths.
+- Latest verification: backend acceptance suite **9 passed, 1 skipped**; frontend production build **passed**; no browser page errors in the search flow. The skipped test is the PostgreSQL service smoke test, which runs in CI.
+- The UI interaction checks used mocked API responses for registration, bookings, and admin actions; backend acceptance tests separately exercise those API rules. Google sign-in still depends on the external Google client configuration.

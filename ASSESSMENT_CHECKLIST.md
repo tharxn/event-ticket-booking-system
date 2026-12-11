@@ -13,8 +13,9 @@
 ## Frontend
 
 - [x] React single-page app with HTML5, CSS3, Tailwind utilities, responsive layout, and account forms.
-- [x] Event discovery and search filters (name, city/venue, category, date, price), dynamic result cards and count, explicit no-match state with a clear-filters action, booking quantity selection, sold-out and started-event disabled states, and booking history/cancellation.
+- [x] Event discovery and search filters (name, city/venue, category, date, price) with debounced live results, dynamic result cards/count, no-match recovery, booking quantity selection, sold-out/started-event disabled states, and booking history/cancellation.
 - [x] Inter typography for body/UI text, a custom abstract Gather mark, and reduced-motion-aware hero animations.
+- [x] Mobile layout and interaction checks from 320px through desktop widths, including the search filters, date picker, and dialog sizing.
 - [x] Administrator interface for create, edit, delete, and seat increases.
 - [x] Desktop discovery, mobile discovery, Google sign-in setup, admin management, and booking screenshots under `screenshots/`.
 
