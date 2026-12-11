@@ -26,6 +26,6 @@ The previous production dependency audit reported **0 vulnerabilities**. No fron
 
 ## Evidence and deployment
 
-- GitHub Actions is configured to run the backend suite with PostgreSQL and build the frontend on pushes and pull requests. This report does not claim a fresh remote Actions run; check the repository's Actions page for the latest hosted run.
+- GitHub Actions passed for the published `main` update ([run](https://github.com/tharxn/event-ticket-booking-system/actions/runs/48805809157)) and the `codex/submission-ready` branch ([run](https://github.com/tharxn/event-ticket-booking-system/actions/runs/48805809795)). These jobs ran the PostgreSQL-backed backend suite and frontend production build.
 - The app is deployed at [https://gatther.vercel.app/](https://gatther.vercel.app/). Google sign-in success was confirmed by the project owner.
 - Neon does not automatically seed sample events. Add upcoming events through **Manage Events** so the Discover page has content for a reviewer.

@@ -115,7 +115,7 @@ pip install -r backend/requirements-dev.txt
 ./scripts/test.ps1
 ```
 
-The checked-in [test report](test-report.md) records the latest local acceptance run and production frontend build. GitHub Actions applies the Alembic migration, runs the acceptance tests plus a PostgreSQL health smoke test against a PostgreSQL service container, and builds the frontend on pushes and pull requests. The current local run uses SQLite for fast acceptance coverage; use CI to verify the PostgreSQL service job.
+The checked-in [test report](test-report.md) records the latest local acceptance run and production frontend build. GitHub Actions applies the Alembic migration, runs the acceptance tests plus a PostgreSQL health smoke test against a PostgreSQL service container, and builds the frontend on pushes and pull requests. The current local run uses SQLite for fast acceptance coverage; the PostgreSQL service job is verified in CI.
 
 ## Screenshots
 
@@ -137,10 +137,10 @@ I used OpenAI Codex to help translate the assessment into acceptance tests, impl
 
 ## Submission
 
-Submit the public repository, preferably the `codex/submission-ready` branch that includes the complete assessment evidence, or submit the refreshed Git bundle. The bundle is generated after all commits with:
+Submit the public repository's [`codex/submission-ready` branch](https://github.com/tharxn/event-ticket-booking-system/tree/codex/submission-ready), which includes the complete assessment evidence and compliant commit trailers, or submit the refreshed Git bundle. The bundle is generated after all commits with:
 
 ```powershell
-git bundle create EventTicketBookingSystem.bundle --all
+git bundle create EventTicketBookingSystem.bundle codex/submission-ready
 git bundle verify EventTicketBookingSystem.bundle
 ```
 \n
