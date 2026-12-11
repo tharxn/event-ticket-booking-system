@@ -34,6 +34,14 @@ from .security import (
 )
 
 
+def normalize_database_url(database_url: str) -> str:
+    if database_url.startswith("postgres://"):
+        return "postgresql+psycopg://" + database_url[len("postgres://") :]
+    if database_url.startswith("postgresql://"):
+        return "postgresql+psycopg://" + database_url[len("postgresql://") :]
+    return database_url
+
+
 def create_app(
     database_url: str | None = None,
     admin_emails: set[str] | None = None,
@@ -41,8 +49,9 @@ def create_app(
     google_client_id: str | None = None,
 ) -> FastAPI:
 
-    db_url = database_url or os.getenv(
-        "DATABASE_URL", "postgresql+psycopg://tickets:tickets@localhost:5432/tickets"
+    db_url = normalize_database_url(
+        database_url
+        or os.getenv("DATABASE_URL", "postgresql+psycopg://tickets:tickets@localhost:5432/tickets")
     )
 
     secret = jwt_secret or os.getenv("JWT_SECRET", "")
