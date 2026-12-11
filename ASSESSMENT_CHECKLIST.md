@@ -4,7 +4,8 @@
 
 - [x] FastAPI REST API with PostgreSQL runtime configuration and SQLAlchemy persistence.
 - [x] JWT registration/login, authenticated profile endpoint, salted password hashes, and environment-configured admin role.
-- [x] Google OpenID Connect sign-in with verified ID-token checks, verified-email account linking, and environment-based client ID configuration (Google client ID still needs to be supplied).
+- [x] Google OpenID Connect sign-in with verified ID-token checks, verified-email account linking, and environment-based client ID configuration. Production Google sign-in was confirmed by the project owner.
+- [x] The `ADMIN_EMAILS` allowlist is synchronized on login and authenticated requests, so adding or removing an email updates an existing account's role without manual database edits.
 - [x] Upcoming event list and search by name, venue, category, date range, and price range.
 - [x] Admin event create, update, delete, and add-seat endpoints with duplicate event-code conflicts.
 - [x] Whole-ticket validation, past-event rejection, atomic seat decrement, booking-time total, booking history, owner-only cancellation, and seat restoration.
@@ -22,9 +23,9 @@
 ## Process and deliverables
 
 - [x] Fresh nested Git repository; first commit contains acceptance tests before the application implementation.
-- [x] AI co-author trailer in every commit that uses AI, and required `My AI Usage` README section.
-- [x] Conversation record under `prompts/`. Codex does not provide a raw export in this environment, so the visible user/assistant chat text was copied into the transcript file.
+- [x] AI co-author trailer in every commit that uses AI on the `codex/submission-ready` submission branch, and required `My AI Usage` README section.
+- [x] Complete visible user/assistant chat transcript under `prompts/codex-session.md`, including attachment references and chronological ordering. Internal reasoning and tool execution logs are not part of the chat transcript.
 - [x] Setup instructions, API outline, screenshots, CI workflow, and checked-in test report.
-- [x] Local Git bundle generated and verified after all commits.
-- [ ] Optional live deployment: not created; the assessment lists this as a bonus. A hosting account and public repository were not provided.
-- [ ] PostgreSQL Compose runtime check: CI is configured to apply the migration and connect to PostgreSQL, but local Docker verification could not run because Docker Desktop's Linux engine was unavailable during this session.
+- [x] Git bundle generated from the submission-ready branch and verified after all commits.
+- [x] Optional live deployment is available at https://gatther.vercel.app/; the project owner confirmed production Google sign-in.
+- [ ] Local PostgreSQL Compose runtime check remains unverified because Docker Desktop's Linux engine is unavailable. GitHub Actions is configured to apply migrations and run the PostgreSQL health smoke test.

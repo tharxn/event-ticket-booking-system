@@ -2,32 +2,30 @@
 
 Run date: 2026-12-11
 
-## Results
+## Current verification
 
-- Backend acceptance suite: **12 passed, 1 skipped** in 30.65 seconds. The suite includes Google sign-in configuration and verified-account reuse cases. The skipped case is the PostgreSQL service smoke test, which is gated for CI. Docker Desktop's Linux engine was unavailable locally.
-- Backend lint: `ruff check app tests` — **passed**.
-- Backend formatting: `ruff format --check backend/app backend/tests` — **passed**.
-- Frontend production bundle: `npm run build` — **passed** with Vite 8.4.2.
-- Production dependency audit: `npm audit --omit=dev` — **0 vulnerabilities**.
-- Alembic migration: Google identity migration applied to the local SQLite demo database — **passed**. CI applies the migration to PostgreSQL before its health smoke test.
-- Visual review: updated discovery page, animated hero, custom filter dropdowns, date calendar, brand mark, and sign-in modal were reviewed in the running browser. The desktop and mobile discovery PNGs and the Google sign-in setup PNG in `screenshots/` reflect this refresh. Admin and booking PNGs predate it.
+- Backend acceptance suite: **13 passed, 1 skipped**. Coverage includes account registration/login, admin authorization and role synchronization, Google sign-in configuration/account linking, event management/search, booking inventory, price snapshots, ownership, cancellation, and inventory restoration.
+- Backend lint: `ruff check --no-cache app tests` — **passed**.
+- Backend formatting: `ruff format --check --no-cache app tests` — **passed**.
+- Frontend production bundle: `npm run build` — **passed** (Vite 8.4.2).
+- PostgreSQL service smoke: **skipped locally** because Docker Desktop's Linux engine is unavailable. CI is configured to run migrations and this smoke test against PostgreSQL 17.
+- Production authentication: project owner confirmed Google sign-in succeeds on the deployed application.
 
-The checked-in JUnit output is in `test-results.xml`. GitHub Actions runs the backend suite against PostgreSQL and builds the frontend on pushes and pull requests.
+The skipped local test is the CI-only PostgreSQL service check. The backend acceptance suite uses isolated SQLite databases. The test run emitted one upstream Starlette/httpx deprecation warning; it did not affect test results.
 
-## Not run locally
+## Previous browser verification
 
-Docker Compose was not started because Docker Desktop's Linux engine was unavailable. The optional live deployment was not created because no hosting account or public repository was supplied.
+- Search was checked against the running API for name, venue/city, category, price, and date filters, including the no-results state.
+- Booking/cancellation and administrator interactions were checked with isolated mock API responses; backend acceptance tests separately exercise the corresponding API rules.
+- Responsive layouts were checked at widths from 320px through desktop, including the date picker and dialogs. No horizontal overflow was observed at the recorded breakpoints.
+- Desktop/mobile discovery and account/admin/booking screenshots are in `screenshots/`.
 
-Google provider sign-in still needs a Google OAuth Web client ID. Add the local and deployed app origins as Authorized JavaScript origins in Google Cloud Console, then set `GOOGLE_CLIENT_ID` and `VITE_GOOGLE_CLIENT_ID` to the same value.
+## Dependency audit
 
+The previous production dependency audit reported **0 vulnerabilities**. No frontend dependencies changed during the current role synchronization fix.
 
-## Browser validation after search and mobile updates
+## Evidence and deployment
 
-- Search behavior: verified live against the running API. The initial feed returned 4 events; name search for “Jazz” and city/venue search for “Riverside” each returned the expected event. Category and price filtering updated results without pressing the button; a no-match query displayed the empty state and clear-filters action.
-- Date picker: verified month navigation, selecting 12/03/2027, Escape dismissal, and invalid-date feedback at 320px. Fixed a mobile stacking issue that blocked calendar controls.
-- UI flow checks (with an isolated mock API): registration, ticket quantity selection and booking, mobile My Bookings navigation, cancellation modal dismissal and confirmation, and admin create/edit/add-seats/delete actions passed.
-- Event availability: sold-out and already-started event cards disable booking; an available upcoming event remains bookable.
-- Responsive checks: no horizontal document overflow at 320, 360, 390, 430, 520, 760, 768, 1024, and 1365px. Search/dialog controls fit the tested phone widths.
-- Latest verification: backend acceptance suite **12 passed, 1 skipped**; frontend production build **passed**; no browser page errors in the search flow. The skipped test is the PostgreSQL service smoke test, which runs in CI.
-- The UI interaction checks used mocked API responses for registration, bookings, and admin actions; backend acceptance tests separately exercise those API rules. Google sign-in still depends on the external Google client configuration.
-\n- Single-project deployment smoke: FastAPI served the built React SPA at /, event search at /api/events/search, and a healthy database at /api/health from one origin.\n
+- GitHub Actions is configured to run the backend suite with PostgreSQL and build the frontend on pushes and pull requests. This report does not claim a fresh remote Actions run; check the repository's Actions page for the latest hosted run.
+- The app is deployed at [https://gatther.vercel.app/](https://gatther.vercel.app/). Google sign-in success was confirmed by the project owner.
+- Neon does not automatically seed sample events. Add upcoming events through **Manage Events** so the Discover page has content for a reviewer.
