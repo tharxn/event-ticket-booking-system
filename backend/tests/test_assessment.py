@@ -329,6 +329,39 @@ def test_google_signin_creates_and_reuses_verified_account(tmp_path, monkeypatch
         assert second.json()["user"]["id"] == first.json()["user"]["id"]
 
 
+def test_configured_admin_email_promotes_existing_account(tmp_path):
+    database_url = f"sqlite:///{tmp_path / 'existing-account.db'}"
+    secret = "test-secret-that-is-long-enough-for-tests"
+    regular_app = create_app(
+        database_url=database_url,
+        admin_emails=set(),
+        jwt_secret=secret,
+    )
+    with TestClient(regular_app) as regular_client:
+        user_token = register(regular_client, "new-admin@example.com")
+        assert (
+            regular_client.get(
+                "/api/auth/me", headers={"Authorization": f"Bearer {user_token}"}
+            ).json()["role"]
+            == "user"
+        )
+
+    admin_app = create_app(
+        database_url=database_url,
+        admin_emails={"new-admin@example.com"},
+        jwt_secret=secret,
+    )
+    with TestClient(admin_app) as admin_client:
+        login = admin_client.post(
+            "/api/auth/login",
+            json={"email": "new-admin@example.com", "password": "correct-horse-battery"},
+        )
+        assert login.status_code == 200
+        assert login.json()["user"]["role"] == "admin"
+        headers = {"Authorization": f"Bearer {user_token}"}
+        assert admin_client.get("/api/admin/events", headers=headers).status_code == 200
+
+
 @pytest.mark.parametrize(
     "url",
     [
