@@ -30,3 +30,4 @@ Google provider sign-in still needs a Google OAuth Web client ID. Add the local 
 - Responsive checks: no horizontal document overflow at 320, 360, 390, 430, 520, 760, 768, 1024, and 1365px. Search/dialog controls fit the tested phone widths.
 - Latest verification: backend acceptance suite **12 passed, 1 skipped**; frontend production build **passed**; no browser page errors in the search flow. The skipped test is the PostgreSQL service smoke test, which runs in CI.
 - The UI interaction checks used mocked API responses for registration, bookings, and admin actions; backend acceptance tests separately exercise those API rules. Google sign-in still depends on the external Google client configuration.
+\n- Single-project deployment smoke: FastAPI served the built React SPA at /, event search at /api/events/search, and a healthy database at /api/health from one origin.\n
