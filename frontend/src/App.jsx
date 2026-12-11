@@ -18,8 +18,9 @@ function dateFilterToIso(value) {
   if (check.getUTCFullYear() !== parts.year || check.getUTCMonth() !== parts.month - 1 || check.getUTCDate() !== parts.day) return null
   return `${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`
 }
+const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '')
 async function api(path, { body, method = 'GET', auth = true } = {}) {
-  const response = await fetch(`/api${path}`, { method, headers: { 'Content-Type': 'application/json', ...(auth && getToken() ? { Authorization: `Bearer ${getToken()}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) })
+  const response = await fetch(`${apiBaseUrl}/api${path}`, { method, headers: { 'Content-Type': 'application/json', ...(auth && getToken() ? { Authorization: `Bearer ${getToken()}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) })
   const data = response.status === 204 ? null : await response.json().catch(() => null)
   if (!response.ok) throw new Error(data?.detail || 'Something went wrong. Please try again.')
   return data

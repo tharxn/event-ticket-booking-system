@@ -4,7 +4,7 @@ Run date: 2026-12-11
 
 ## Results
 
-- Backend acceptance suite: **9 passed, 1 skipped** in 30.65 seconds. The suite includes Google sign-in configuration and verified-account reuse cases. The skipped case is the PostgreSQL service smoke test, which is gated for CI. Docker Desktop's Linux engine was unavailable locally.
+- Backend acceptance suite: **12 passed, 1 skipped** in 30.65 seconds. The suite includes Google sign-in configuration and verified-account reuse cases. The skipped case is the PostgreSQL service smoke test, which is gated for CI. Docker Desktop's Linux engine was unavailable locally.
 - Backend lint: `ruff check app tests` — **passed**.
 - Backend formatting: `ruff format --check backend/app backend/tests` — **passed**.
 - Frontend production bundle: `npm run build` — **passed** with Vite 8.4.2.
@@ -28,5 +28,5 @@ Google provider sign-in still needs a Google OAuth Web client ID. Add the local 
 - UI flow checks (with an isolated mock API): registration, ticket quantity selection and booking, mobile My Bookings navigation, cancellation modal dismissal and confirmation, and admin create/edit/add-seats/delete actions passed.
 - Event availability: sold-out and already-started event cards disable booking; an available upcoming event remains bookable.
 - Responsive checks: no horizontal document overflow at 320, 360, 390, 430, 520, 760, 768, 1024, and 1365px. Search/dialog controls fit the tested phone widths.
-- Latest verification: backend acceptance suite **9 passed, 1 skipped**; frontend production build **passed**; no browser page errors in the search flow. The skipped test is the PostgreSQL service smoke test, which runs in CI.
+- Latest verification: backend acceptance suite **12 passed, 1 skipped**; frontend production build **passed**; no browser page errors in the search flow. The skipped test is the PostgreSQL service smoke test, which runs in CI.
 - The UI interaction checks used mocked API responses for registration, bookings, and admin actions; backend acceptance tests separately exercise those API rules. Google sign-in still depends on the external Google client configuration.

@@ -3,7 +3,7 @@ import os
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import create_app
+from app.main import create_app, normalize_database_url
 
 
 def make_client(tmp_path, google_client_id=None):
@@ -327,3 +327,15 @@ def test_google_signin_creates_and_reuses_verified_account(tmp_path, monkeypatch
         )
         assert second.status_code == 200
         assert second.json()["user"]["id"] == first.json()["user"]["id"]
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "postgres://user:password@db.example/tickets?sslmode=require",
+        "postgresql://user:password@db.example/tickets?sslmode=require",
+        "postgresql+psycopg://user:password@db.example/tickets?sslmode=require",
+    ],
+)
+def test_database_provider_urls_normalize_to_psycopg(url):
+    assert normalize_database_url(url).startswith("postgresql+psycopg://")
