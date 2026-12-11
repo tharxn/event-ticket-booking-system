@@ -142,14 +142,12 @@ git bundle create EventTicketBookingSystem.bundle --all
 git bundle verify EventTicketBookingSystem.bundle
 ```
 \n
-## Deploy to Vercel
 
-Deploy the frontend and API as two Vercel projects from this repository:
 
-1. Create a Vercel project with Root Directory set to backend. It detects the FastAPI application at app.main:app.
-2. Connect a PostgreSQL provider through Vercel Marketplace (for example Neon) and set backend environment variables: DATABASE_URL, JWT_SECRET (32+ random characters), ADMIN_EMAILS, and CORS_ORIGINS (the exact frontend origin). Optionally set GOOGLE_CLIENT_ID.
-3. Create a second Vercel project with Root Directory set to frontend. Set VITE_API_BASE_URL to the backend project origin (no trailing slash), and optionally set VITE_GOOGLE_CLIENT_ID.
-4. Add the frontend production origin as a Google Authorized JavaScript origin. For a custom domain, also verify and add the domain in Google Auth Platform.
-5. Pushes to GitHub run the included CI workflow; connect both Vercel projects to the repository to enable preview and production deployments.
+## Deploy the full app as one Vercel project
+
+Import this repository as one Vercel project with the repository root as its Root Directory. The root Vercel configuration builds the Vite app into frontend/dist; the FastAPI app mounts that build after its /api routes, and Vercel promotes those static assets to its CDN.
+
+Connect Neon through the Vercel Marketplace or add the Neon connection string as DATABASE_URL. Set JWT_SECRET (32+ random characters), ADMIN_EMAILS, and GOOGLE_CLIENT_ID if Google sign-in is enabled. The frontend calls /api on the same origin, so leave VITE_API_BASE_URL empty. Set VITE_GOOGLE_CLIENT_ID for the Google button. Add the production origin as an Authorized JavaScript origin in Google Auth Platform.
 
 Vercel project credentials and local .env files are not committed. The API normalizes standard PostgreSQL provider URLs to the installed psycopg SQLAlchemy driver.
