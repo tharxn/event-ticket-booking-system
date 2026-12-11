@@ -126,7 +126,15 @@ def create_app(
         if user is None:
             raise HTTPException(401, "Account not found")
 
+        synchronize_user_role(user, session)
+
         return user
+
+    def synchronize_user_role(user: User, session: Session) -> None:
+        configured_role = "admin" if user.email.lower() in admins else "user"
+        if user.role != configured_role:
+            user.role = configured_role
+            session.commit()
 
     def admin_user(user: User = Depends(current_user)) -> User:
 
@@ -205,6 +213,8 @@ def create_app(
         if user is None or not verify_password(data.password, user.password_hash):
             raise HTTPException(401, "Email or password is incorrect")
 
+        synchronize_user_role(user, session)
+
         return {
             "access_token": encode_token(user, secret),
             "token_type": "bearer",
@@ -243,6 +253,8 @@ def create_app(
                 session.add(user)
             else:
                 user.google_sub = google_sub
+
+        synchronize_user_role(user, session)
 
         try:
             session.commit()
