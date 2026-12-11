@@ -1597,3 +1597,7 @@ The app had one real onboarding defect: an account added to `ADMIN_EMAILS` after
 
 The fixes and refreshed evidence are pushed to GitHub. The production API health endpoint is responding with the database connected, and the two new GitHub Actions runs are in progress. I’ll wait for those runs before I mark the submission branch ready.
 
+## Assistant (commentary)
+
+Both GitHub Actions jobs passed, including the PostgreSQL-backed CI job. I also checked the exact trailer spacing and normalized it on the assessment branch; updating that branch requires a guarded force-push because its commit messages changed. `main` remains untouched by that history rewrite and already has the application fix.
+
