@@ -143,11 +143,16 @@ git bundle verify EventTicketBookingSystem.bundle
 ```
 \n
 
+## Deploy Gather as a Vercel Services project
 
-## Deploy the full app as one Vercel project
+Import this repository as a new Vercel project, separate from Zeroth. Use the project name gather if available (otherwise choose a Gather-specific name such as gather-event-ticket-booking) and keep Root Directory set to the repository root. The root vercel.json defines two independently built services: frontend (Vite) and backend (FastAPI). Requests to /api and /api/* go to FastAPI; other paths go to the frontend.
 
-Import this repository as one Vercel project with the repository root as its Root Directory. The root Vercel configuration builds the Vite app into frontend/dist; the FastAPI app mounts that build after its /api routes, and Vercel promotes those static assets to its CDN.
+The browser calls the API through the public same-origin /api route. Neither service calls the other server-side, so no private service binding is needed.
 
-Connect Neon through the Vercel Marketplace or add the Neon connection string as DATABASE_URL. Set JWT_SECRET (32+ random characters), ADMIN_EMAILS, and GOOGLE_CLIENT_ID if Google sign-in is enabled. The frontend calls /api on the same origin, so leave VITE_API_BASE_URL empty. Set VITE_GOOGLE_CLIENT_ID for the Google button. Add the production origin as an Authorized JavaScript origin in Google Auth Platform.
+Set these environment variables for the deployment:
 
-Vercel project credentials and local .env files are not committed. The API normalizes standard PostgreSQL provider URLs to the installed psycopg SQLAlchemy driver.
+- Backend: DATABASE_URL (Neon PostgreSQL URL), JWT_SECRET (unique random secret with at least 32 characters), ADMIN_EMAILS, and GOOGLE_CLIENT_ID.
+- Frontend build: VITE_GOOGLE_CLIENT_ID (the same Google OAuth web client ID).
+- Leave VITE_API_BASE_URL unset; the frontend uses the same-origin /api path.
+
+After deployment, add the production Vercel origin to Google OAuth's Authorized JavaScript origins. Vercel project credentials and local .env files are not committed. The API normalizes standard PostgreSQL provider URLs to the installed psycopg SQLAlchemy driver.
