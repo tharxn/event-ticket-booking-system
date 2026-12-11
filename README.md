@@ -4,6 +4,8 @@ A full-stack event discovery and ticket-booking SPA built for the Incubyte asses
 
 The requirement-by-requirement completion status and remaining external items are tracked in [ASSESSMENT_CHECKLIST.md](ASSESSMENT_CHECKLIST.md).
 
+Live application: [https://gatther.vercel.app/](https://gatther.vercel.app/)
+
 ## What it includes
 
 - Email/password registration and login with signed, expiring JWT access tokens; passwords are stored as salted PBKDF2 hashes.
@@ -86,7 +88,7 @@ Open [http://localhost:5173](http://localhost:5173). Vite proxies `/api` request
 
 Create an OAuth 2.0 **Web application** client in Google Cloud Console. Add the exact origins where the SPA will run under **Authorized JavaScript origins** (for local development, `http://localhost:5173`; add the deployed origin for production). This implementation uses Google Identity Services to return an ID token to the SPA and verifies its signature, audience, issuer, expiry, and verified email on the API. It does not need a client secret or redirect URI.
 
-Set that client ID as both `GOOGLE_CLIENT_ID` (API) and `VITE_GOOGLE_CLIENT_ID` (frontend build). New Google accounts are created on first sign-in; an existing account with a matching verified email is linked. Admin role still comes only from `ADMIN_EMAILS`.
+Set that client ID as both `GOOGLE_CLIENT_ID` (API) and `VITE_GOOGLE_CLIENT_ID` (frontend build). New Google accounts are created on first sign-in; an existing account with a matching verified email is linked. Admin role comes only from `ADMIN_EMAILS`. The role is synchronized at login and on authenticated requests, so changes to the allowlist take effect for existing accounts.
 
 ## API outline
 
@@ -113,7 +115,7 @@ pip install -r backend/requirements-dev.txt
 ./scripts/test.ps1
 ```
 
-The checked-in [test report](test-report.md) records the latest local acceptance run and production frontend build. GitHub Actions applies the Alembic migration, runs the acceptance tests plus a PostgreSQL health smoke test against a PostgreSQL service container, and builds the frontend on pushes and pull requests.
+The checked-in [test report](test-report.md) records the latest local acceptance run and production frontend build. GitHub Actions applies the Alembic migration, runs the acceptance tests plus a PostgreSQL health smoke test against a PostgreSQL service container, and builds the frontend on pushes and pull requests. The current local run uses SQLite for fast acceptance coverage; use CI to verify the PostgreSQL service job.
 
 ## Screenshots
 
@@ -131,11 +133,11 @@ The checked-in [test report](test-report.md) records the latest local acceptance
 
 ## My AI Usage
 
-I used OpenAI Codex in ChatGPT to help translate the assessment into acceptance tests, implement the FastAPI and React application, review business-rule edge cases, and prepare the CI and setup documentation. I made the technology decisions (FastAPI and PostgreSQL), reviewed the generated code, and ran the acceptance tests and frontend build. The first suite run exposed missing local test dependencies; I adjusted the implementation and ran the full suite successfully. AI sped up the first implementation pass and helped surface race conditions and validation gaps, while the tests and code review remained necessary to verify behavior. The session record is in `prompts/codex-session.md`.
+I used OpenAI Codex to help translate the assessment into acceptance tests, implement the FastAPI and React application, review business-rule edge cases, and prepare the CI and setup documentation. I chose FastAPI and PostgreSQL, reviewed the generated code, and ran the acceptance tests and frontend build. The initial suite runs exposed missing local dependencies and application edge cases; I addressed those and reran the checks. AI sped up implementation and helped surface race conditions and validation gaps, while tests and code review remained necessary to verify behavior. The chronological visible user/assistant conversation is in `prompts/codex-session.md`; credentials, personal details, and local paths are redacted as permitted by the assessment.
 
 ## Submission
 
-This repository is intended to be submitted as a Git bundle or pushed to a new public GitHub repository. The bundle is generated after all commits with:
+Submit the public repository, preferably the `codex/submission-ready` branch that includes the complete assessment evidence, or submit the refreshed Git bundle. The bundle is generated after all commits with:
 
 ```powershell
 git bundle create EventTicketBookingSystem.bundle --all
@@ -145,7 +147,7 @@ git bundle verify EventTicketBookingSystem.bundle
 
 ## Deploy Gather as a Vercel Services project
 
-Import this repository as a new Vercel project, separate from Zeroth. Use the project name gather if available (otherwise choose a Gather-specific name such as gather-event-ticket-booking) and keep Root Directory set to the repository root. The root vercel.json defines two independently built services: frontend (Vite) and backend (FastAPI). Requests to /api and /api/* go to FastAPI; other paths go to the frontend.
+The deployed application is available at [https://gatther.vercel.app/](https://gatther.vercel.app/). It is a separate Vercel project from Zeroth. The root `vercel.json` defines two independently built services: frontend (Vite) and backend (FastAPI). Requests to `/api` and `/api/*` go to FastAPI; other paths go to the frontend.
 
 The browser calls the API through the public same-origin /api route. Neither service calls the other server-side, so no private service binding is needed.
 
